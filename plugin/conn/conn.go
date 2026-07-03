@@ -209,6 +209,7 @@ func (c *ConnCollection) get(timeout time.Duration, conf ConnConfig) (*connHandl
 // housekeeper repeatedly checks for unused connections and closes them.
 func (c *ConnCollection) housekeeper(interval time.Duration) {
 	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 
 	c.logr.Debugf("starting housekeeper")
 
