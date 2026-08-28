@@ -17,6 +17,7 @@ package plugin
 import "C"
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -63,7 +64,8 @@ type EmberPlugin struct {
 
 // HandlerFunc describes the signature all metric handler functions must have.
 type handlerFunc func(
-	timeout time.Duration,
+	ctx context.Context,
+	connectionTimeout int,
 	metricParams map[string]string,
 	extraParams ...string,
 ) (any, error)
@@ -126,7 +128,7 @@ func (p *EmberPlugin) Stop() {
 }
 
 // Export collects all the metrics.
-func (p *EmberPlugin) Export(key string, rawParams []string, pluginCtx plugin.ContextProvider) (any, error) {
+func (p *EmberPlugin) Export(key string, rawParams []string, ctx plugin.ContextProvider) (any, error) {
 	m, ok := p.metrics[emberMetricKey(key)]
 	if !ok {
 		return nil, errs.Wrapf(zbxerr.ErrorUnsupportedMetric, "unknown metric %q", key)
@@ -142,13 +144,21 @@ func (p *EmberPlugin) Export(key string, rawParams []string, pluginCtx plugin.Co
 		return nil, errs.Wrap(err, "failed to set default params")
 	}
 
-	timeout := time.Second * time.Duration(p.config.Timeout)
-
-	if pluginCtx != nil && timeout < time.Second*time.Duration(pluginCtx.Timeout()) {
-		timeout = time.Second * time.Duration(pluginCtx.Timeout())
+	connectionTimeout, err := p.getConnectionTimeout(metricParams)
+	if err != nil {
+		return nil, err
 	}
 
-	res, err := m.handler(timeout, metricParams, extraParams...)
+	if ctx.LegacyTimeout() {
+		p.Debugf("using legacy timeout")
+
+		ctx = plugin.OverrideTimeout(ctx, time.Now(), p.config.LegacyTimeout)
+	}
+
+	p.Tracef("request timeout set to: %d", ctx.Timeout())
+	p.Tracef("connection timeout set to: %d", connectionTimeout)
+
+	res, err := m.handler(ctx, connectionTimeout, metricParams, extraParams...)
 	if err != nil {
 		return nil, errs.Wrap(err, "failed to get response")
 	}
@@ -159,7 +169,8 @@ func (p *EmberPlugin) Export(key string, rawParams []string, pluginCtx plugin.Co
 // GetEmber handles ember.get metric, returns collection data based on request metrics, response needs to be handled,
 // otherwise it is not possible to json marshal it.
 func (p *EmberPlugin) GetEmber(
-	timeout time.Duration,
+	ctx context.Context,
+	connectionTimeout int,
 	metricParams map[string]string,
 	_ ...string,
 ) (any, error) {
@@ -168,9 +179,9 @@ func (p *EmberPlugin) GetEmber(
 		return nil, errs.Wrap(err, "failed to create connection config")
 	}
 
-	rootCollection, err := p.conns.HandleRequest(ember.NodeType, connConf, "", timeout)
+	rootCollection, err := p.conns.HandleRequest(ctx, connectionTimeout, ember.NodeType, connConf, "")
 	if err != nil {
-		return nil, errs.Wrap(err, "failed to handle request")
+		return nil, errs.Wrap(err, "failed to retrieve root collection")
 	}
 
 	path := metricParams[params.Path.Name()]
@@ -184,10 +195,29 @@ func (p *EmberPlugin) GetEmber(
 	}
 
 	if byID {
-		return p.getCollectionByID(rootCollection, connConf, pathParts, timeout)
+		return p.getCollectionByID(ctx, connectionTimeout, rootCollection, connConf, pathParts)
 	}
 
-	return p.getCollectionByPath(rootCollection, connConf, pathParts, timeout)
+	return p.getCollectionByPath(ctx, connectionTimeout, rootCollection, connConf, pathParts)
+}
+
+func (p *EmberPlugin) getConnectionTimeout(metricParams map[string]string) (int, error) {
+	var connectionTimeout int
+	var err error
+
+	connectionTimeout, err = strconv.Atoi(metricParams["ConnectionTimeout"])
+	if err != nil {
+		// shouldn't happen anyway
+		p.Tracef("failed to convert parameter connection timeout %s", err.Error())
+		connectionTimeout, err = strconv.Atoi(p.config.Default.ConnectionTimeout)
+		if err != nil {
+			p.Tracef("failed to convert default connection timeout %s", err.Error())
+
+			return 0, errs.New("failed to get connection timeout")
+		}
+	}
+
+	return connectionTimeout, nil
 }
 
 func (p *EmberPlugin) registerMetrics() error {
@@ -195,7 +225,7 @@ func (p *EmberPlugin) registerMetrics() error {
 		get: {
 			metric: metric.New(
 				"Returns the ember data based on path.",
-				[]*metric.Param{params.URI, params.Path},
+				[]*metric.Param{params.URI, params.Path, params.ConnTimeout},
 				false,
 			),
 			handler: withJSONResponse(p.GetEmber),
@@ -217,10 +247,11 @@ func (p *EmberPlugin) registerMetrics() error {
 }
 
 func (p *EmberPlugin) getCollectionByPath(
+	ctx context.Context,
+	connectionTimeout int,
 	collection ember.ElementCollection,
 	connConf conn.ConnConfig,
 	pathPart []string,
-	timeout time.Duration,
 ) (ember.ElementCollection, error) {
 	var fullPath string
 
@@ -231,7 +262,7 @@ func (p *EmberPlugin) getCollectionByPath(
 			return nil, errs.Wrapf(err, "failed to get element with path %s", fullPath)
 		}
 
-		collection, err = p.conns.HandleRequest(el.ElementType, connConf, fullPath, timeout)
+		collection, err = p.conns.HandleRequest(ctx, connectionTimeout, el.ElementType, connConf, fullPath)
 		if err != nil {
 			return nil, errs.Wrap(err, "failed to handle request")
 		}
@@ -241,10 +272,11 @@ func (p *EmberPlugin) getCollectionByPath(
 }
 
 func (p *EmberPlugin) getCollectionByID(
+	ctx context.Context,
+	connectionTimeout int,
 	collection ember.ElementCollection,
 	connConf conn.ConnConfig,
 	ids []string,
-	timeout time.Duration,
 ) (ember.ElementCollection, error) {
 	for _, id := range ids {
 		el, fullPath, err := collection.GetElementByID(id)
@@ -255,7 +287,7 @@ func (p *EmberPlugin) getCollectionByID(
 			)
 		}
 
-		collection, err = p.conns.HandleRequest(el.ElementType, connConf, fullPath, timeout)
+		collection, err = p.conns.HandleRequest(ctx, connectionTimeout, el.ElementType, connConf, fullPath)
 		if err != nil {
 			return nil, errs.Wrap(err, "failed to handle request")
 		}
@@ -266,9 +298,9 @@ func (p *EmberPlugin) getCollectionByID(
 
 func withJSONResponse(handler handlerFunc) handlerFunc {
 	return func(
-		timeout time.Duration, metricParams map[string]string, extraParams ...string,
+		ctx context.Context, connectionTimeout int, metricParams map[string]string, extraParams ...string,
 	) (any, error) {
-		res, err := handler(timeout, metricParams, extraParams...)
+		res, err := handler(ctx, connectionTimeout, metricParams, extraParams...)
 		if err != nil {
 			return nil, errs.Wrap(err, "handler function failed")
 		}

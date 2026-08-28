@@ -15,6 +15,7 @@
 package conn
 
 import (
+	"context"
 	"net"
 	"net/url"
 	"strings"
@@ -55,7 +56,13 @@ type connHandler struct {
 	logr             log.Logger
 	readData         chan readResponse
 	parsedData       chan parsedResponse
-	expectedPath     chan string
+	pathRequest      chan expectedRequest
+}
+
+//nolint:containedctx // passed as a request via channel, so ctx is "first" parameter
+type expectedRequest struct {
+	ctx  context.Context
+	path string
 }
 
 type parsedResponse struct {
@@ -80,12 +87,13 @@ func (c *ConnCollection) Init(keepAlive int, logr log.Logger) {
 
 // HandleRequest sends a request and reads response based on the provided connection parameters.
 func (c *ConnCollection) HandleRequest(
+	ctx context.Context,
+	connectionTimeout int,
 	req string,
 	conf ConnConfig,
 	path string,
-	reqTimeout time.Duration,
 ) (ember.ElementCollection, error) {
-	ch, err := c.get(reqTimeout, conf)
+	ch, err := c.get(connectionTimeout, conf)
 	if err != nil {
 		return nil, errs.Wrap(err, "failed to get conn")
 	}
@@ -95,9 +103,14 @@ func (c *ConnCollection) HandleRequest(
 
 	// turns on response expectation in the listener
 
-	ch.expectedPath <- path
+	ch.pathRequest <- expectedRequest{ctx: ctx, path: path}
 
-	err = ch.conn.SetWriteDeadline(time.Now().Add(reqTimeout))
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return nil, errs.Wrap(err, "plugin context didn't have a deadline set")
+	}
+
+	err = ch.conn.SetWriteDeadline(deadline)
 	if err != nil {
 		return nil, errs.Wrap(err, "failed to set write deadline for connection")
 	}
@@ -154,17 +167,7 @@ func NewConnConfig(rawURI string) (ConnConfig, error) {
 	return ConnConfig{URI: parsed.Addr()}, nil
 }
 
-// Get returns specific connection from the collection based on config and handler.
-func (c *ConnCollection) Get(timeout time.Duration, conf ConnConfig) (net.Conn, error) {
-	ch, err := c.get(timeout, conf)
-	if err != nil {
-		return nil, errs.Wrap(err, "failed to get conn")
-	}
-
-	return ch.conn, nil
-}
-
-func (c *ConnCollection) get(timeout time.Duration, conf ConnConfig) (*connHandler, error) {
+func (c *ConnCollection) get(connectionTimeout int, conf ConnConfig) (*connHandler, error) {
 	c.logr.Debugf("looking for connection for %s", conf.URI)
 
 	ch := c.getConn(conf)
@@ -178,7 +181,7 @@ func (c *ConnCollection) get(timeout time.Duration, conf ConnConfig) (*connHandl
 
 	c.logr.Debugf("creating new connection for %s", conf.URI)
 
-	ch, err := newConn(timeout, conf, c.logr)
+	ch, err := newConn(connectionTimeout, conf, c.logr)
 	if err != nil {
 		return nil, errs.Wrap(err, "failed to create conn")
 	}
@@ -202,7 +205,7 @@ func (c *ConnCollection) get(timeout time.Duration, conf ConnConfig) (*connHandl
 		return nil, errs.Wrap(err, "failed to init ember handler")
 	}
 
-	go ch.pathReader(c, timeout, emberLibHandler)
+	go ch.pathReader(c, emberLibHandler)
 
 	return ch, nil
 }
@@ -333,15 +336,15 @@ func (ch *connHandler) getLastAccessTime() time.Time {
 	return ch.lastAccessTime
 }
 
-func (ch *connHandler) pathReader(c *ConnCollection, timeout time.Duration, h *emberlib.Handler) {
+func (ch *connHandler) pathReader(c *ConnCollection, h *emberlib.Handler) {
 	go ch.reader(c, h)
 
 	for {
 		select {
-		case path := <-ch.expectedPath:
-			ch.logr.Tracef("got path for request %s", path)
+		case req := <-ch.pathRequest:
+			ch.logr.Tracef("got path for request %s", req.path)
 
-			ch.parsedData <- ch.readExpected(path, timeout)
+			ch.parsedData <- ch.readExpected(req.ctx, req.path)
 		case resp, ok := <-ch.readData:
 			if !ok {
 				// incase we get an error in readExpected, then we will exit this function here. As ch.reader will be
@@ -383,13 +386,10 @@ func (ch *connHandler) reader(c *ConnCollection, h *emberlib.Handler) {
 	}
 }
 
-func (ch *connHandler) readExpected(path string, timeout time.Duration) parsedResponse {
-	t := time.NewTimer(timeout)
-	defer t.Stop()
-
+func (ch *connHandler) readExpected(ctx context.Context, path string) parsedResponse {
 	for {
 		select {
-		case <-t.C:
+		case <-ctx.Done():
 			ch.logr.Debugf("failed to find Ember+ response in time for request with path %s", path)
 
 			return parsedResponse{nil, errs.New("failed to find Ember+ response in time")}
@@ -470,7 +470,7 @@ func parseExpectedLength(path string) ([]string, int) {
 	return splitExpectedPath, len(splitExpectedPath)
 }
 
-func newConn(timeout time.Duration, conf ConnConfig, logger log.Logger) (*connHandler, error) {
+func newConn(connectionTimeout int, conf ConnConfig, logger log.Logger) (*connHandler, error) {
 	connURI, err := uri.New(conf.URI, nil)
 	if err != nil {
 		return nil, errs.Wrap(err, "failed to set URI defaults")
@@ -481,7 +481,7 @@ func newConn(timeout time.Duration, conf ConnConfig, logger log.Logger) (*connHa
 		return nil, errs.Wrap(err, "failed to parse URI")
 	}
 
-	d := &net.Dialer{Timeout: timeout, KeepAlive: 4 * time.Second}
+	d := &net.Dialer{Timeout: time.Duration(connectionTimeout) * time.Second, KeepAlive: 4 * time.Second}
 
 	conn, err := d.Dial("tcp", u.Host)
 	if err != nil {
@@ -495,6 +495,6 @@ func newConn(timeout time.Duration, conf ConnConfig, logger log.Logger) (*connHa
 		conf:           conf,
 		readData:       make(chan readResponse),
 		parsedData:     make(chan parsedResponse),
-		expectedPath:   make(chan string),
+		pathRequest:    make(chan expectedRequest),
 	}, nil
 }
