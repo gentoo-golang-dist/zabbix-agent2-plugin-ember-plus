@@ -10,5 +10,5 @@ golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
 golang.org/x/tools v0.33.0 h1:4qz2S3zmRxbGIhDIAgjxvFutSvH5EfnsYrRBj0UI0bc=
 golang.org/x/tools v0.33.0/go.mod h1:CIJMaWEY88juyUfo7UbgPqbC8rU2OqfAV1h2Qp0oMYI=
-golang.zabbix.com/sdk v1.2.2-0.20260728105921-543697409c41 h1:JRiaz5w8GSylV/C+b3caaU/OYpRjPn85/2YBq/uM7sY=
-golang.zabbix.com/sdk v1.2.2-0.20260728105921-543697409c41/go.mod h1:mJB+gOm3ixdWmLIpfqB0UjxZgKm9yjjtFA3pdIXoRcM=
+golang.zabbix.com/sdk v1.2.2-0.20260901050201-27205d754379 h1:3EaRcmktQElwfkIiJbcj+/qQtieTQ/aIXndDtU7+ngE=
+golang.zabbix.com/sdk v1.2.2-0.20260901050201-27205d754379/go.mod h1:mJB+gOm3ixdWmLIpfqB0UjxZgKm9yjjtFA3pdIXoRcM=
