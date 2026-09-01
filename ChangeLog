@@ -26,6 +26,29 @@ Changes for 8.0.0alpha1
 7.4.4 was released as 8.0.0alpha1 without any changes
 
 --------------------------------------------------------------------------------
+Changes for 7.4.15rc1
+
+New features:
+
+Bug fixes:
+
+--------------------------------------------------------------------------------
+Changes for 7.4.14
+
+7.4.14rc1 was released as 7.4.14 without any changes
+
+--------------------------------------------------------------------------------
+Changes for 7.4.14rc1
+
+Bug fixes:
+...G...... [ZBX-27291] fixed issue with ember plugin crashing at giving unparsable path at Zabbix agent 2 (opucka)
+
+--------------------------------------------------------------------------------
+Changes for 7.4.13
+
+7.4.13rc1 was released as 7.4.13 without any changes
+
+--------------------------------------------------------------------------------
 Changes for 7.4.13rc1
 
 7.4.12 was released as 7.4.13rc1 without any changes
@@ -398,6 +421,29 @@ New features:
 [ZBXNEXT-9281] added configurable item timeout support (dgoloscapov)
 
 --------------------------------------------------------------------------------
+Changes for 7.0.31rc1
+
+New features:
+
+Bug fixes:
+
+--------------------------------------------------------------------------------
+Changes for 7.0.30
+
+7.0.30rc1 was released as 7.0.30 without any changes
+
+--------------------------------------------------------------------------------
+Changes for 7.0.30rc1
+
+Bug fixes:
+...G...... [ZBX-27291] fixed issue with ember plugin crashing at giving unparsable path at Zabbix agent 2 (opucka)
+
+--------------------------------------------------------------------------------
+Changes for 7.0.29
+
+7.0.29rc1 was released as 7.0.29 without any changes
+
+--------------------------------------------------------------------------------
 Changes for 7.0.29rc1
 
 7.0.28 was released as 7.0.29rc1 without any changes
@@ -753,6 +799,18 @@ Changes for 7.0.0rc1
 New features:
 [ZBXNEXT-9168] replaced the software license with AGPL-3.0-only (Sasha)
 [ZBXNEXT-8997] initial implementation for Ember Plus loadable Zabbix agent 2 plugin (esneiders)
+
+--------------------------------------------------------------------------------
+Changes for 6.0.49rc1
+
+New features:
+
+Bug fixes:
+
+--------------------------------------------------------------------------------
+Changes for 6.0.48
+
+6.0.48rc1 was released as 6.0.48 without any changes
 
 --------------------------------------------------------------------------------
 Changes for 6.0.48rc1
