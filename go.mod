@@ -4,7 +4,7 @@ go 1.25.12
 
 require (
 	github.com/google/go-cmp v0.6.0
-	golang.zabbix.com/sdk v1.2.2-0.20260728105917-7107c2c955bf
+	golang.zabbix.com/sdk v1.2.2-0.20260901050136-8375bf64bc7b
 )
 
 require (
