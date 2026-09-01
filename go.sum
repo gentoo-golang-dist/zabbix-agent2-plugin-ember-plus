@@ -10,5 +10,10 @@ golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
 golang.org/x/tools v0.33.0 h1:4qz2S3zmRxbGIhDIAgjxvFutSvH5EfnsYrRBj0UI0bc=
 golang.org/x/tools v0.33.0/go.mod h1:CIJMaWEY88juyUfo7UbgPqbC8rU2OqfAV1h2Qp0oMYI=
+<<<<<<< HEAD
 golang.zabbix.com/sdk v1.2.2-0.20260901050136-8375bf64bc7b h1:DJC1kNCkyCrrZweA2DG0CXs5FWam7L+SlKi9IqoJNIk=
 golang.zabbix.com/sdk v1.2.2-0.20260901050136-8375bf64bc7b/go.mod h1:mJB+gOm3ixdWmLIpfqB0UjxZgKm9yjjtFA3pdIXoRcM=
+=======
+golang.zabbix.com/sdk v1.2.2-0.20260828131446-8fd50a60b80f h1:SbGGx0k2VcmPGYZ6INNlpPjzNFxqt0+aUFwrYSERJaw=
+golang.zabbix.com/sdk v1.2.2-0.20260828131446-8fd50a60b80f/go.mod h1:AX+B8Va1TaLkJbRT+i4mftQrY/HPjqhErDL7poo95GU=
+>>>>>>> release/7.4
