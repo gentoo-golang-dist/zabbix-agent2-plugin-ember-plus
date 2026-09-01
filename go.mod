@@ -4,11 +4,7 @@ go 1.25.12
 
 require (
 	github.com/google/go-cmp v0.6.0
-<<<<<<< HEAD
 	golang.zabbix.com/sdk v1.2.2-0.20260901050055-d2388a12512e
-=======
-	golang.zabbix.com/sdk v1.2.2-0.20260828131423-e396d1d91436
->>>>>>> master
 )
 
 require (
